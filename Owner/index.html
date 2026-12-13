@@ -60,8 +60,8 @@ label{display:block;font-size:.9rem;color:var(--mute);margin-bottom:4px}
       <div><label for="venueAddr">Address</label><input id="venueAddr"></div>
       <div><label for="venueTel">Phone</label><input id="venueTel"></div>
       <div><label for="currency">Currency symbol</label><input id="currency" maxlength="4"></div>
-      <div><label for="tableCount">Tables</label><input id="tableCount" type="number" min="1" max="200"></div>
-      <div><label for="barSeats">Bar seats</label><input id="barSeats" type="number" min="0" max="100"></div>
+      <div><label for="tableCount">Tables <span id="tblLim"></span></label><input id="tableCount" type="number" min="1" max="200"></div>
+      <div id="barBox"><label for="barSeats">Bar seats <span id="barLim"></span></label><input id="barSeats" type="number" min="1" max="100"></div>
       <div><label for="vatRate">VAT %</label><input id="vatRate" type="number" min="0" max="30" step="0.1"></div>
       <div><label for="serviceChargeRate">Service charge %</label><input id="serviceChargeRate" type="number" min="0" max="30" step="0.5"></div>
       <div><label for="receiptFooter">Receipt footer</label><input id="receiptFooter"></div>
@@ -80,7 +80,7 @@ const API = 'https://wpfqxxnqksbkyzmcipft.supabase.co/functions/v1/cbs-biz';
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n, c) => (c || '£') + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-let S = null, cur = null;
+let S = null, cur = null, lim = {};
 try { S = JSON.parse(sessionStorage.getItem('cbs_owner') || 'null'); } catch (e) {}
 
 async function call(action, extra) {
@@ -119,16 +119,24 @@ async function openSite(id) {
   $('emsg').textContent = ''; $('emsg').className = 'msg';
   try {
     const j = await call('org_getSite', { site: id });
-    cur = id; $('etitle').textContent = 'Settings: ' + j.cfg.venueName;
+    cur = id; lim = j.limits || {}; $('etitle').textContent = 'Settings: ' + j.cfg.venueName;
     for (const k of ['venueName', 'venueAddr', 'venueTel', 'currency', 'tableCount', 'barSeats', 'vatRate', 'serviceChargeRate', 'receiptFooter']) $(k).value = j.cfg[k];
     $('serviceCharge').checked = !!j.cfg.serviceCharge;
+    // plan limits for this venue
+    $('tableCount').max = lim.max_tables || 200;
+    $('tblLim').textContent = lim.max_tables ? '(max ' + lim.max_tables + ')' : '';
+    $('barBox').hidden = lim.bar_seating === false;
+    $('barSeats').max = lim.max_bar_seats || 100;
+    $('barLim').textContent = lim.max_bar_seats ? '(max ' + lim.max_bar_seats + ')' : '';
     $('edit').hidden = false; $('edit').scrollIntoView({ behavior: 'smooth' });
   } catch (e) { $('rerr').textContent = e.message; }
 }
 async function save() {
   const cfg = {};
   for (const k of ['venueName', 'venueAddr', 'venueTel', 'currency', 'receiptFooter']) cfg[k] = $(k).value;
-  for (const k of ['tableCount', 'barSeats', 'vatRate', 'serviceChargeRate']) cfg[k] = Number($(k).value);
+  for (const k of ['vatRate', 'serviceChargeRate']) cfg[k] = Number($(k).value);
+  cfg.tableCount = Math.min(Number($('tableCount').value), lim.max_tables || 200);
+  if (lim.bar_seating !== false) cfg.barSeats = Math.min(Number($('barSeats').value), lim.max_bar_seats || 100);
   cfg.serviceCharge = $('serviceCharge').checked;
   try { await call('org_saveCfg', { site: cur, cfg }); $('emsg').textContent = 'Saved'; $('emsg').className = 'msg'; load(); }
   catch (e) { $('emsg').textContent = e.message; $('emsg').className = 'msg err'; }
