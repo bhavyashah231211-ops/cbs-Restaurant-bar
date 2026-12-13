@@ -1,7 +1,7 @@
 /* CBSystem Restaurant — cloud adapter + plan permissions.
    Loaded AFTER the POS script (staff/index.html adds it). It replaces the old direct-Supabase sync with the
    secure multi-tenant function (staff key per business) and applies the venue's plan: which screens are on,
-   table / staff / device limits. The POS code itself (pos.html) is not changed. */
+   table / bar seat / staff / device limits. The POS code itself (pos.html) is not changed. */
 (function () {
   'use strict';
   const API = 'https://wpfqxxnqksbkyzmcipft.supabase.co/functions/v1/cbs-biz';
@@ -38,7 +38,7 @@
   }
 
   /* ---------- plan / permissions (sent by the server on every sync) ---------- */
-  const FEAT_ALL = { qr_order: true, takeaway: true, kitchen: true, bar: true, bookings: true, reports: 'full', sumup: true, owner_access: true, max_tables: null, max_staff: null, max_devices: null };
+  const FEAT_ALL = { qr_order: true, takeaway: true, kitchen: true, bar: true, bar_seating: true, bookings: true, reports: 'full', sumup: true, owner_access: true, max_tables: null, max_bar_seats: null, max_staff: null, max_devices: null };
   let FEAT = Object.assign({}, FEAT_ALL);
   try { Object.assign(FEAT, JSON.parse(localStorage.getItem(FEATK + ':' + BIZ) || '{}')); } catch (e) {}
 
@@ -80,6 +80,7 @@
     if (!document.body) return;
     const off = (sel, on) => document.querySelectorAll(sel).forEach(e => e.classList.toggle('cbs-off', !!on));
     const noSelf = !FEAT.qr_order && !FEAT.takeaway;
+    const noBarSeat = FEAT.bar_seating === false;
     off('.sc-kitchen', !FEAT.kitchen);
     off('.sc-bar', !FEAT.bar);
     off('.sc-self', noSelf);
@@ -100,6 +101,26 @@
       document.querySelectorAll('.sumup-logo').forEach(e => { if (e.textContent !== 'CARD') e.textContent = 'CARD'; });
     }
     const ti = document.getElementById('s-tc'); if (ti && FEAT.max_tables) ti.max = FEAT.max_tables;
+
+    /* bar seating: yes/no and maximum */
+    document.querySelectorAll('.stab').forEach(b => {
+      const c = b.getAttribute('onclick') || '';
+      if (c.indexOf("setSec('bar'") > -1) b.classList.toggle('cbs-off', noBarSeat);
+    });
+    off('#wt-sec-b', noBarSeat);
+    off('button[onclick="genTableQRs(\'bar\')"]', noBarSeat);
+    off('[onclick^="goTable(\'B"]', noBarSeat);
+    const bc = document.getElementById('s-bc');
+    if (bc) {
+      const sf = bc.closest('.sf'); if (sf) sf.classList.toggle('cbs-off', noBarSeat);
+      if (FEAT.max_bar_seats) bc.max = FEAT.max_bar_seats;
+    }
+    if (noBarSeat) {
+      try {
+        if (S.sec === 'bar') { const r = Array.prototype.slice.call(document.querySelectorAll('.stab')).find(b => (b.getAttribute('onclick') || '').indexOf("setSec('restaurant'") > -1); if (r) r.click(); }
+        if (S.wSec === 'bar') { const r2 = document.getElementById('wt-sec-r'); if (r2) r2.click(); }
+      } catch (e) {}
+    }
     planNote();
   }
 
@@ -135,10 +156,12 @@
     }
     return o.apply(t, a);
   });
-  /* table limit (the server also enforces it) */
+  /* table + bar seat limits (the server also enforces them) */
   wrap('saveVenue', function (o, t, a) {
     const i = document.getElementById('s-tc');
     if (FEAT.max_tables && i && parseInt(i.value) > FEAT.max_tables) { i.value = FEAT.max_tables; toast('Your plan allows up to ' + FEAT.max_tables + ' tables', '⚠️', 't-o'); }
+    const bi = document.getElementById('s-bc');
+    if (FEAT.max_bar_seats && bi && parseInt(bi.value) > FEAT.max_bar_seats) { bi.value = FEAT.max_bar_seats; toast('Your plan allows up to ' + FEAT.max_bar_seats + ' bar seats', '⚠️', 't-o'); }
     return o.apply(t, a);
   });
 
@@ -232,6 +255,9 @@
     DB._applyingRemote = true;
     const d = DB._safeRemote(data);
     d._biz = BIZ; d.cfg = d.cfg || {}; d.cfg.cloudMode = true;
+    /* show this venue's plan limits straight away (the server also enforces them on save) */
+    if (FEAT.max_tables && Number(d.cfg.tableCount) > FEAT.max_tables) d.cfg.tableCount = FEAT.max_tables;
+    if (FEAT.max_bar_seats && Number(d.cfg.barSeats) > FEAT.max_bar_seats) d.cfg.barSeats = FEAT.max_bar_seats;
     DB.d = d; ts = t;
     try { localStorage.setItem('cbs2', JSON.stringify(d)); } catch (e) {}
     DB._cbs.forEach(fn => { try { fn(); } catch (e) {} });
