@@ -26,7 +26,7 @@ button.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font
 <body>
 <main>
 <h1>Groups and plans</h1>
-<p class="mute">A group is one client who owns several venues. Create the group, link the venues, then give the client the owner key and the link to <code>/owner/</code>.</p>
+<p class="mute">A group is one client who owns several venues. Create the group, link the venues, then give the client the owner key and the link to <code>/Owner/</code>.</p>
 
 <div class="box">
   <label for="ak" class="mute">Admin key</label><br>
@@ -54,12 +54,12 @@ const API = 'https://wpfqxxnqksbkyzmcipft.supabase.co/functions/v1/cbs-biz';
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let orgs = [];
-const CHK = [['qr_order', 'QR ordering'], ['takeaway', 'Takeaway link'], ['kitchen', 'Kitchen screen'], ['bar', 'Bar screen'], ['bookings', 'Bookings'], ['sumup', 'SumUp cards'], ['owner_access', 'Owner dashboard']];
-const NUM = [['max_tables', 'Max tables'], ['max_staff', 'Max staff'], ['max_devices', 'Max devices']];
-const ON = { qr_order: true, takeaway: true, kitchen: true, bar: true, bookings: true, reports: 'full', sumup: true, owner_access: true, max_tables: null, max_staff: null, max_devices: null };
+const CHK = [['qr_order', 'QR ordering'], ['takeaway', 'Takeaway link'], ['kitchen', 'Kitchen screen'], ['bar', 'Bar screen'], ['bar_seating', 'Bar seating'], ['bookings', 'Bookings'], ['sumup', 'SumUp cards'], ['owner_access', 'Owner dashboard']];
+const NUM = [['max_tables', 'Max tables'], ['max_bar_seats', 'Max bar seats'], ['max_staff', 'Max staff'], ['max_devices', 'Max devices']];
+const ON = { qr_order: true, takeaway: true, kitchen: true, bar: true, bar_seating: true, bookings: true, reports: 'full', sumup: true, owner_access: true, max_tables: null, max_bar_seats: null, max_staff: null, max_devices: null };
 const PRESETS = {
-  starter:  { ...ON, qr_order: false, takeaway: false, kitchen: false, bar: false, bookings: false, reports: 'basic', sumup: false, owner_access: false, max_tables: 15, max_staff: 5, max_devices: 1 },
-  standard: { ...ON, takeaway: false, bookings: false, max_tables: 40, max_staff: 15, max_devices: 3 },
+  starter:  { ...ON, qr_order: false, takeaway: false, kitchen: false, bar: false, bar_seating: false, bookings: false, reports: 'basic', sumup: false, owner_access: false, max_tables: 15, max_bar_seats: null, max_staff: 5, max_devices: 1 },
+  standard: { ...ON, takeaway: false, bookings: false, max_tables: 40, max_bar_seats: 10, max_staff: 15, max_devices: 3 },
   pro:      { ...ON },
 };
 const feat = (f) => ({ ...ON, ...Object.fromEntries(Object.entries(f || {}).filter(([k]) => k in ON)),
@@ -121,7 +121,7 @@ document.body.onclick = async (e) => {
     else if (t.dataset.active) { await call('admin_setOrgActive', { org: t.dataset.active, active: t.dataset.to === '1' }); refresh(); }
     else if (t.dataset.saveplan) { const r = t.closest('.row'); const q = (k) => r.querySelector(`[data-k="${k}"]`); const features = { reports: q('reports').value }; for (const [k] of CHK) features[k] = q(k).checked; for (const [k] of NUM) features[k] = Number(q(k).value) || null; await call('admin_setPlan', { id: t.dataset.saveplan, plan: q('plan').value, paid_until: q('paid').value || null, features }); t.textContent = 'Saved'; setTimeout(() => (t.textContent = 'Save plan'), 1500); }
     else if (t.dataset.resetdev) { if (!confirm('Forget all registered devices for ' + t.dataset.resetdev + '? Their tills will register again on next sync.')) return; await call('admin_clearDevices', { id: t.dataset.resetdev }); t.textContent = 'Reset'; setTimeout(() => (t.textContent = 'Reset devices'), 1500); }
-    else if (t.dataset.assign) { const sel = document.querySelector('[data-sel="' + t.dataset.assign + '"]'); await call('admin_assignSite', { id: t.dataset.assign, org: sel.value }); t.textContent = 'Saved'; setTimeout(() => (t.textContent = 'Save'), 1500); }
+    else if (t.dataset.assign) { const sel = document.querySelector('[data-sel="' + t.dataset.assign + '"]'); await call('admin_assignSite', { id: t.dataset.assign, org: sel.value }); t.textContent = 'Saved'; setTimeout(() => (t.textContent = 'Save group'), 1500); }
   } catch (er) { $('err').textContent = er.message; }
 };
 document.body.onchange = (e) => {
