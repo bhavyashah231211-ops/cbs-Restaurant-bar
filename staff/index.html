@@ -13,7 +13,7 @@
 fetch('pos.html',{cache:'no-store'})
   .then(function(r){if(!r.ok)throw new Error('missing');return r.text();})
   .then(function(t){
-   var add='<script src="tenant.js"><\/script><script src="drawer.js"><\/script><script src="receipt.js"><\/script>';
+       var add='<script src="tenant.js"><\/script><script src="drawer.js"><\/script><script src="receipt.js"><\/script><script src="slogan.js"><\/script>';
     var i=t.lastIndexOf('</body>');
     t=i<0?t+add:t.slice(0,i)+add+t.slice(i);
     document.open();
