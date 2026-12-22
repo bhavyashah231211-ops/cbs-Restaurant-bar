@@ -8,12 +8,12 @@
 <body style="background:#0a0a0f;color:#9090b0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
 <div id="m">Loading…</div>
 <script>
-/* Loads the POS from this folder (pos.html) and adds tenant.js
+/* Loads the POS from this folder (pos.html) and adds tenant.js and drawer.js
    just before its closing body tag. Nothing to copy or edit by hand. */
 fetch('pos.html',{cache:'no-store'})
   .then(function(r){if(!r.ok)throw new Error('missing');return r.text();})
   .then(function(t){
-    var add='<script src="tenant.js"><\/script>';
+    var add='<script src="tenant.js"><\/script><script src="drawer.js"><\/script>';
     var i=t.lastIndexOf('</body>');
     t=i<0?t+add:t.slice(0,i)+add+t.slice(i);
     document.open();
